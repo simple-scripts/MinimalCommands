@@ -1,12 +1,12 @@
 <?php
 
-namespace VendorName\Skeleton\Commands;
+namespace Simple Scripts\MinimalCommands\Commands;
 
 use Illuminate\Console\Command;
 
-class SkeletonCommand extends Command
+class MinimalCommandsCommand extends Command
 {
-    public $signature = 'skeleton';
+    public $signature = 'minimalcommands';
 
     public $description = 'My command';
 
