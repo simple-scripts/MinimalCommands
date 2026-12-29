@@ -1,84 +1,170 @@
-# A Laravel package to limit the amount of commands visible
+# MinimalCommands
 
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/simple-scripts/minimalcommands.svg?style=flat-square)](https://packagist.org/packages/simple-scripts/minimalcommands)
-[![GitHub Tests Action Status](https://github.com/spatie/package-minimalcommands-laravel/actions/workflows/run-tests.yml/badge.svg)](https://github.com/simple-scripts/minimalcommands/actions?query=workflow%3Arun-tests+branch%3Amain)
-[![GitHub Code Style Action Status](https://github.com/spatie/package-minimalcommands-laravel/actions/workflows/fix-php-code-style-issues.yml/badge.svg)](https://github.com/simple-scripts/minimalcommands/actions?query=workflow%3A"Fix+PHP+code+style+issues"+branch%3Amain)
-[![Total Downloads](https://img.shields.io/packagist/dt/simple-scripts/minimalcommands.svg?style=flat-square)](https://packagist.org/packages/simple-scripts/minimalcommands)
+Keep `php artisan` short. This Laravel package shows only the commands you approve and can also stop every other command from running.
 
-This is where your description should go. Limit it to a paragraph or two. Consider adding a small example.
+- [Requirements](#requirements)
+- [Using the package in your app](#using-the-package-in-your-app)
+- [Configuration](#configuration)
+- [Testing it in your app](#testing-it-in-your-app)
+- [Project setup](#project-setup) (working on this package)
+- [Project testing](#project-testing)
 
-## Support us
+## Requirements
 
-[<img src="https://spatie.be/github-ad-image/MinimalCommands.jpg" width="419px" />](https://spatie.be/github-ad-click/MinimalCommands)
+- PHP 8.4, 8.5 or 8.6
+- Laravel 13
+- Composer 2
 
-We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
+## Using the package in your app
 
-We highly appreciate you sending us a postcard from your hometown, mentioning which of our package(s) you are using. You'll find our address on [our contact page](https://spatie.be/about-us). We publish all received postcards on [our virtual postcard wall](https://spatie.be/open-source/postcards).
+Run these in your Laravel app.
 
-## Installation
+### 1. Add the repository
 
-You can install the package via composer:
-
-```bash
-composer require simple-scripts/minimalcommands
-```
-
-You can publish and run the migrations with:
+Until the package is on Packagist, tell Composer where to find it. Use a local checkout:
 
 ```bash
-php artisan vendor:publish --tag="minimalcommands-migrations"
-php artisan migrate
+composer config repositories.minimalcommands path /path/to/minimalcommands
+composer require simple-scripts/minimalcommands:@dev
 ```
 
-You can publish the config file with:
+Or the Git repository:
 
 ```bash
-php artisan vendor:publish --tag="minimalcommands-config"
+composer config repositories.minimalcommands vcs https://github.com/simple-scripts/MinimalCommands
+composer require simple-scripts/minimalcommands:dev-main
 ```
 
-This is the contents of the published config file:
+The service provider is discovered automatically.
+
+### 2. Publish the config
+
+```bash
+php artisan vendor:publish --tag=minimalcommands-config
+```
+
+### 3. Approve your commands
+
+Your own commands are approved already: `allow_all_app_commands` is `true`, so every command class under `App\Console\Commands\` is included, subfolders too. You only need to list other commands, such as Laravel's or a package's.
+
+Edit `config/minimalcommands.php`:
 
 ```php
-return [
-];
+'allow_all_app_commands' => true,
+
+'app_namespace_prefix' => 'App\\Console\\Commands\\',
+
+'commands' => [
+    Illuminate\Foundation\Console\AboutCommand::class,
+    Illuminate\Database\Console\Migrations\MigrateCommand::class,
+    'inspire', // closure command, by name
+],
 ```
 
-Optionally, you can publish the views using
+To pick your own commands one by one, set `allow_all_app_commands` to `false` and list their classes in `commands`.
+
+To find the class behind a command, run this with the command's name while `block` is `false`:
 
 ```bash
-php artisan vendor:publish --tag="minimalcommands-views"
+php artisan tinker --execute="echo get_class(Artisan::all()['migrate:status']);"
 ```
 
-## Usage
+If you published the config before `allow_all_app_commands` existed, it still applies with its default of `true`. Add the two keys to your file to change them.
 
-```php
-$minimalCommands = new Simple Scripts\MinimalCommands();
-echo $minimalCommands->echoPhrase('Hello, Simple Scripts!');
+## Configuration
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `enabled` | `true` | Turns filtering on or off. Can be set with `MINIMAL_COMMANDS_ENABLED` |
+| `strict` | `false` | When `true`, filtering is always on and `enabled` / `.env` are ignored |
+| `block` | `false` | `false` only hides commands. `true` also prevents them from running |
+| `allow_all_app_commands` | `true` | Approves every command class under `app_namespace_prefix` |
+| `app_namespace_prefix` | `App\Console\Commands\` | Namespace of your app's commands |
+| `commands` | `about`, `vendor:publish`, `migrate` | Other approved commands |
+
+To turn filtering off on your machine, add this to `.env`:
+
+```dotenv
+MINIMAL_COMMANDS_ENABLED=false
 ```
 
-## Testing
+`list`, `help` and `package:discover` are always approved. Composer runs `package:discover` after every install.
+
+If you cache your config, run `php artisan config:cache` again after any change. To do that with `block` on, approve `Illuminate\Foundation\Console\ConfigCacheCommand::class` first.
+
+### What `block` and `strict` change
+
+Neither one changes what `php artisan` lists, so with the other settings at their defaults you will not see a difference there.
+
+- `block` changes what happens when you **run** a command that is not approved. `php artisan env` prints the environment when `block` is `false` and fails when it is `true`.
+- `strict` only matters when something tries to turn filtering **off**: `MINIMAL_COMMANDS_ENABLED=false` in `.env`, or `'enabled' => false`. It does not turn on `block`.
+
+### Before you turn on `block`
+
+Blocking applies to every run of a command, not only the ones you type. Approve everything that your app and tooling rely on, such as:
+
+- Deploy scripts: `migrate`, `config:cache`, `route:cache`, `optimize`
+- Background processes: `queue:work`, `schedule:run`, `schedule:finish`
+- Composer scripts: `vendor:publish`, `key:generate`
+- Local development: `serve`, `tinker`
+- `Artisan::call()` in your application code
+
+### Limits
+
+- This keeps people from running commands by accident. It is not a security boundary: anyone who can edit the config or `.env` can turn it off.
+- Only `php artisan` and `php artisan list` are filtered. Asking for a namespace, such as `php artisan make`, can still show hidden commands.
+- A command that calls another command with `$this->call()` is not blocked.
+- Blocking does not apply while your app's tests run.
+
+## Testing it in your app
+
+After installing and publishing the config:
+
+1. Run `php artisan`. Only your app commands, the approved commands, `help`, `list` and `package:discover` appear.
+2. Set `MINIMAL_COMMANDS_ENABLED=false` in `.env` and run `php artisan`. Every command appears.
+3. Remove that line and set `'block' => true` in the config.
+4. Run `php artisan about`. It runs.
+5. Run `php artisan env`. It fails with `The command "env" is not approved.`
+6. Set `'strict' => true`, add `MINIMAL_COMMANDS_ENABLED=false` to `.env` and run `php artisan env` again. It still fails.
+
+Then put `block` and `strict` back to the values you want.
+
+## Project setup
+
+For working on the package itself, not needed to use it.
 
 ```bash
-composer test
+git clone https://github.com/simple-scripts/MinimalCommands.git
+cd MinimalCommands
+composer install
 ```
 
-## Changelog
+| File | Purpose |
+| --- | --- |
+| `config/minimalcommands.php` | Settings and the approved command list |
+| `src/CommandFilter.php` | Decides whether filtering is on and whether a command is approved |
+| `src/ListCommand.php` | Replaces `list` to hide non-approved commands |
+| `src/MinimalCommandsServiceProvider.php` | Registers the above and blocks commands |
 
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
+## Project testing
 
-## Contributing
+The tests use [Orchestra Testbench](https://github.com/orchestral/testbench), so no Laravel app is needed.
 
-Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
+```bash
+composer test      # Pest tests
+composer analyse   # PHPStan static analysis
+composer format    # Pint code style (changes files)
+```
 
-## Security Vulnerabilities
+To try the commands by hand inside Testbench:
 
-Please review [our security policy](../../security/policy) on how to report security vulnerabilities.
+```bash
+vendor/bin/testbench list
+```
 
-## Credits
-
-- [-](https://github.com/simple-scripts)
-- [All Contributors](../../contributors)
+Laravel does not fire console events while tests run, so a test that expects a command to be blocked has to turn them on. See `enableConsoleEvents()` in `tests/CommandFilterTest.php`.
 
 ## License
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+The MIT License (MIT). See [License File](LICENSE.md).
+
