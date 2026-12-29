@@ -21,23 +21,29 @@ Keep `php artisan` short. This Laravel package shows only the commands you appro
 
 Run these in your Laravel app.
 
-### 1. Add the repository
+### 1. Install the package
 
-Until the package is on Packagist, tell Composer where to find it. Use a local checkout:
+```bash
+composer require simple-scripts/minimalcommands
+```
+
+The service provider is discovered automatically.
+
+#### Installing from source
+
+To try unreleased changes, point Composer at a local checkout:
 
 ```bash
 composer config repositories.minimalcommands path /path/to/minimalcommands
 composer require simple-scripts/minimalcommands:@dev
 ```
 
-Or the Git repository:
+Or at the Git repository:
 
 ```bash
 composer config repositories.minimalcommands vcs https://github.com/simple-scripts/MinimalCommands
 composer require simple-scripts/minimalcommands:dev-main
 ```
-
-The service provider is discovered automatically.
 
 ### 2. Publish the config
 
