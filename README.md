@@ -2,6 +2,8 @@
 
 Keep `php artisan` short. This Laravel package shows only the commands you approve and can also stop every other command from running.
 
+**Why install it?** Laravel's command list is long, and your app's own commands get buried in it. MinimalCommands gives your team a clean menu of just the commands that matter, and with blocking on, it helps stop an accidental `migrate:fresh` or `db:wipe` before it runs.
+
 - [Requirements](#requirements)
 - [Using the package in your app](#using-the-package-in-your-app)
 - [Configuration](#configuration)
